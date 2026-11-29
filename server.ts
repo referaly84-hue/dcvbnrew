@@ -33979,6 +33979,44 @@ async function startServer() {
   const publicDir = path3.join(__dirname, "public");
   const publicIndex = path3.join(publicDir, "index.html");
 
+  const publicAssetsAiDir = path3.join(publicDir, "assets", "aistudio");
+  const distAssetsAiDir = path3.join(distDir, "assets", "aistudio");
+  const activeAssetsAiDir = (isProd && fs3.existsSync(distAssetsAiDir)) ? distAssetsAiDir : publicAssetsAiDir;
+  if (fs3.existsSync(activeAssetsAiDir)) {
+    app.use("/assets/aistudio", express.static(activeAssetsAiDir, {
+      maxAge: "365d",
+      immutable: true,
+      etag: true,
+      lastModified: true,
+      setHeaders: (res) => {
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      }
+    }));
+  }
+  const publicLogosDir = path3.join(publicDir, "logos");
+  const distLogosDir = path3.join(distDir, "logos");
+  const activeLogosDir = (isProd && fs3.existsSync(distLogosDir)) ? distLogosDir : publicLogosDir;
+  if (fs3.existsSync(activeLogosDir)) {
+    app.use("/logos", express.static(activeLogosDir, {
+      maxAge: "365d",
+      immutable: true,
+      etag: true,
+      lastModified: true,
+      setHeaders: (res) => {
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      }
+    }));
+  }
+  app.get("/sw.js", (_req, res) => {
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+    const swDist = path3.join(distDir, "sw.js");
+    const swPub = path3.join(publicDir, "sw.js");
+    if (isProd && fs3.existsSync(swDist)) return res.sendFile(swDist);
+    if (fs3.existsSync(swPub)) return res.sendFile(swPub);
+    return res.status(404).send("// sw not found");
+  });
+
   if (isProd) {
     if (fs3.existsSync(distDir)) {
       const distAssetsDir = path3.join(distDir, "assets");
@@ -33986,11 +34024,8 @@ async function startServer() {
         app.use("/assets", express.static(distAssetsDir, {
           maxAge: "30d",
           immutable: true,
-          setHeaders: (res, filePath) => {
-            if (/\/assets\/aistudio\//.test(filePath.replace(/\\/g, "/"))) {
-              res.setHeader("Cache-Control", "public, max-age=604800");
-            }
-          }
+          etag: true,
+          lastModified: true
         }));
       }
       app.use(express.static(distDir, {
