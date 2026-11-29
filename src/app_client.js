@@ -23449,7 +23449,8 @@ boot();
     clientId = 'cl_temp_' + Math.random().toString(36).substring(2, 8);
   }
 
-  async function pingPresence() {
+  async function pingPresence(force = false) {
+    if (!force && document.hidden) return;
     try {
       const isWatching = location.hash.startsWith('#/draw');
       const payload = {
@@ -23476,9 +23477,23 @@ boot();
     }
   }
 
-  setTimeout(pingPresence, 300);
-  setInterval(pingPresence, 3500);
-  window.addEventListener('hashchange', () => setTimeout(pingPresence, 150));
+  let lastPingAt = 0;
+  setTimeout(() => {
+    lastPingAt = Date.now();
+    pingPresence();
+  }, 6000);
+  setInterval(() => {
+    const isDraw = location.hash.startsWith('#/draw');
+    const minInterval = isDraw ? 4000 : 20000;
+    if (Date.now() - lastPingAt >= minInterval) {
+      lastPingAt = Date.now();
+      pingPresence();
+    }
+  }, 4000);
+  window.addEventListener('hashchange', () => setTimeout(() => {
+    lastPingAt = Date.now();
+    pingPresence(true);
+  }, 250));
 })();
 
 window.__RPL_APP__ = {

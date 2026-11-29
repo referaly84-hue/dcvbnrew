@@ -20871,6 +20871,7 @@ function getSeasonRotationPreview() {
   };
 }
 var app = express();
+app.set("trust proxy", true);
 app.use(compression({
   threshold: 1024,
   filter: (req, res) => {
@@ -33973,7 +33974,7 @@ function getChannelsCtx(): ChannelsServerContext {
 channelsCtrl = createChannelsController(getChannelsCtx());
 channelsCtrl.registerRoutes(app);
 async function startServer() {
-  const isProd = process.env.NODE_ENV === "production" || !!process.env.LAYERO_START;
+  const isProd = process.env.NODE_ENV === "production";
   const distDir = path3.join(__dirname, "dist");
   const distIndex = path3.join(distDir, "index.html");
   const publicDir = path3.join(__dirname, "public");
@@ -34061,7 +34062,7 @@ async function startServer() {
       });
     }
   }
-  app.listen(PORT, "0.0.0.0", () => {
+  const httpServer = app.listen(PORT, "0.0.0.0", () => {
     console.log(`\u0412\u0438\u0440\u0442 \u0420\u041F\u041B \u0437\u0430\u043F\u0443\u0449\u0435\u043D: http://localhost:${PORT}`);
     console.log(`\u041A\u043E\u0434 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440\u0430: ${process.env.ADMIN_CODE || db.settings.adminCode}`);
     const secSt = getSecretsStatus();
@@ -34073,7 +34074,16 @@ async function startServer() {
       console.log(`\u0410\u043A\u0442\u0438\u0432\u043D\u044B\u0445 \u043A\u043B\u044E\u0447\u0435\u0439 \u043D\u0435\u0439\u0440\u043E\u0441\u0435\u0442\u0438: ${activeProvs.length} (\u043C\u043E\u0434\u0435\u043B\u044C Gemini: ${activeProvs.find((x) => x.n === "gemini")?.model || "—"})`);
     }
   });
+  httpServer.requestTimeout = 0;
+  httpServer.headersTimeout = 65000;
+  httpServer.keepAliveTimeout = 65000;
 }
+process.on("unhandledRejection", (reason) => {
+  console.error("[unhandledRejection]", reason);
+});
+process.on("uncaughtException", (err) => {
+  console.error("[uncaughtException]", err);
+});
 if (process.env.NODE_ENV !== "test") {
   startServer();
 }
