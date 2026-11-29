@@ -69,6 +69,7 @@ function resolveGeminiModel(rawModel) {
 
 // server.ts
 import express from "express";
+import compression from "compression";
 import fs3 from "fs";
 import path3 from "path";
 import crypto3 from "crypto";
@@ -20870,6 +20871,13 @@ function getSeasonRotationPreview() {
   };
 }
 var app = express();
+app.use(compression({
+  threshold: 1024,
+  filter: (req, res) => {
+    if (req.path.startsWith("/api/live/")) return false;
+    return compression.filter(req, res);
+  }
+}));
 app.use((req, res, next) => {
   if (/(?:^|\/)secrets[^/]*\.json$/i.test(req.path)) {
     return res.status(403).send("Forbidden");
@@ -33973,11 +33981,31 @@ async function startServer() {
 
   if (isProd) {
     if (fs3.existsSync(distDir)) {
-      app.use(express.static(distDir));
+      const distAssetsDir = path3.join(distDir, "assets");
+      if (fs3.existsSync(distAssetsDir)) {
+        app.use("/assets", express.static(distAssetsDir, {
+          maxAge: "30d",
+          immutable: true,
+          setHeaders: (res, filePath) => {
+            if (/\/assets\/aistudio\//.test(filePath.replace(/\\/g, "/"))) {
+              res.setHeader("Cache-Control", "public, max-age=604800");
+            }
+          }
+        }));
+      }
+      app.use(express.static(distDir, {
+        maxAge: "1h",
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith(".html")) {
+            res.setHeader("Cache-Control", "no-cache");
+          }
+        }
+      }));
     } else if (fs3.existsSync(publicDir)) {
-      app.use(express.static(publicDir));
+      app.use(express.static(publicDir, { maxAge: "7d" }));
     }
     app.get("*", (req, res) => {
+      res.setHeader("Cache-Control", "no-cache");
       if (fs3.existsSync(distIndex)) return res.sendFile(distIndex);
       if (fs3.existsSync(publicIndex)) return res.sendFile(publicIndex);
       return res.status(404).send("Not Found");
